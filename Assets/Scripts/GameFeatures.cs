@@ -20,8 +20,7 @@ public class GameFeatures
     public int InputRedundancy = 3;   // inputs per packet
     public int JitterBufferTicks = 1; // inputs the server collects before its first tick
     public int CatchUpSlack = 2;      // extra inputs allowed to wait before the server applies two in a tick
-    /// <summary>The server sends a snapshot every this many ticks: 3 = 10 snapshots/s.</summary>
-    public int SnapshotEveryTicks = 3;
+    public int TicksPerSnapshot = 3;
 
     [Header("Local player")]
     public bool Predict = true;      
@@ -48,5 +47,5 @@ public class GameFeatures
     public bool ShowGhosts = true;       // the yellow, white and orange rings
     public bool ShowSnapshotDots = true; // cyan dots where bot 0's snapshots landed
 
-    public float SnapshotsPerSecond => GameConfig.TickRate / (float)Mathf.Max(1, SnapshotEveryTicks);
+    public float SnapshotsPerSecond => GameConfig.TickRate / (float)Mathf.Max(1, TicksPerSnapshot);
 }

@@ -195,7 +195,7 @@ public sealed class GameNet : MonoBehaviour
         bRegistered = true;
     }
 
-    void Send(string InName, ulong InTo, byte[] InData)
+    public void Send(string InName, ulong InTo, byte[] InData)
     {
         if (!IsRunning) return;
         if (IsServer && InTo == NetworkManager.LocalClientId)//Host

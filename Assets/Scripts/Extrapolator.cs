@@ -5,6 +5,8 @@ public sealed class Extrapolator
 {
     public float MaxExtrapolation = 0.5f;
 
+    public bool Blend = true;//off: jump straight to each new guess
+
     public float BlendTime = 0.2f;
 
     Snapshot LastSnapshot;
