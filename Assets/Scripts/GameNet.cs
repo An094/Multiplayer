@@ -157,6 +157,13 @@ public sealed class GameNet : MonoBehaviour
         PacketsLocal.Clear();
     }
 
+    public void SetLag(LagSettings InLag)
+    {
+        LagSettings = InLag;
+        PipeIn.Settings = LagSettings;
+        PipeOut.Settings = LagSettings;
+    }
+
     public bool StartHost() => Begin(() => NetworkManager.StartHost(), "0.0.0.0");
     public bool StartServer() => Begin(() => NetworkManager.StartServer(), "0.0.0.0");
     public bool StartClient() => Begin(() => NetworkManager.StartClient(), null);

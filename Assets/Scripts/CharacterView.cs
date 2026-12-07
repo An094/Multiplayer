@@ -81,15 +81,15 @@ public sealed class CharacterRing : MonoBehaviour
     public void SetColor(Color InColor) => Line.startColor = Line.endColor = InColor;
 }
 
-public sealed class ShotRay : MonoBehaviour
+public sealed class ShotLine : MonoBehaviour
 {
     LineRenderer Line;
 
-    public static ShotRay Create(string name, Material mat, Color color, float width, Transform parent)
+    public static ShotLine Create(string name, Material mat, Color color, float width, Transform parent)
     {
         var GO = new GameObject(name);
         GO.transform.SetParent(parent, false);
-        var s = GO.AddComponent<ShotRay>();
+        var s = GO.AddComponent<ShotLine>();
         var lr = s.Line = GO.AddComponent<LineRenderer>();
         lr.sharedMaterial = mat;
         lr.positionCount = 2;

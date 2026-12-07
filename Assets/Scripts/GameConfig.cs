@@ -9,4 +9,6 @@ public static class GameConfig
     public const float TickDt = 1 / TickRate;
 
     public const float Speed = 6f;
+
+    public const float BodyRadius = 0.5f;
 }

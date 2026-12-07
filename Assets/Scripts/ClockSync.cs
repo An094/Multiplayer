@@ -3,7 +3,6 @@ using System.Collections.Generic;
 
 public sealed class ClockSync
 {
-
     struct Sample
     {
         public double RTT;
