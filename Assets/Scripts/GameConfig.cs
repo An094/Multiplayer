@@ -6,7 +6,7 @@ public static class GameConfig
 
     public const int TickRate = 30;
 
-    public const float TickDt = 1 / TickRate;
+    public const float TickDt = 1f / TickRate;
 
     public const float Speed = 6f;
 

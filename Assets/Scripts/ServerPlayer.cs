@@ -5,6 +5,7 @@ public sealed class ServerPlayer
 {
     readonly List<InputCmd> InputQueue = new();
     public MoveState CurrentState;
+    public GameWorld World; //The world the server moves this player in (with or without the server-only belt)
     
     bool bStarted = false;
 
@@ -19,8 +20,9 @@ public sealed class ServerPlayer
     public int CatchUps { get; private set; }
     public int QueueLength => InputQueue.Count;
 
-    public ServerPlayer(MoveState InStart)
+    public ServerPlayer(GameWorld InWorld, MoveState InStart)
     {
+        World = InWorld;
         CurrentState = InStart;
     }
 
@@ -65,7 +67,8 @@ public sealed class ServerPlayer
         if(InputQueue.Count == 0)
         {
             Starved++;
-            //Don't need to update the current state
+            //No input: the player does not walk this tick, but a belt still pushes
+            CurrentState = Mover.Step(CurrentState, new InputCmd { Seq = LastProcessedSeq }, InDelta, World);
             return;
         }
 
@@ -86,7 +89,7 @@ public sealed class ServerPlayer
         {
             Lost += Input.Seq - LastProcessedSeq - 1;
         }
-        CurrentState = Mover.Step(CurrentState, Input, InDelta);
+        CurrentState = Mover.Step(CurrentState, Input, InDelta, World);
         LastProcessedSeq = Input.Seq; //the ack the next snapshot carries
     }
 }

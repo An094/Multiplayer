@@ -1,14 +1,10 @@
-using Newtonsoft.Json.Converters;
 using System;
 using System.Collections.Generic;
-using System.Net.Sockets;
 using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
-using Unity.VisualScripting;
-using UnityEditor.VersionControl;
 using UnityEngine;
-using UnityEngine.PlayerLoop;
+using UnityEngine.SceneManagement;
 
 public static class GameMsg
 {
@@ -63,6 +59,8 @@ public sealed class GameNet : MonoBehaviour
     public bool IsConnectedClient => IsRunning && NetworkManager.IsConnectedClient;
     public ulong LocalId => IsRunning ? NetworkManager.LocalClientId : 0;
 
+    public string Role => !IsRunning ? "offline" : IsHost ? "host" : IsServer ? "server" : IsConnectedClient ? "client" : "connecting...";
+
     public double ServerNow => IsServer ? Now : Clock.ServerNow(Now);
     //The server time of the data arriving right now
     public double ArrivalServerTime => IsServer ? Now : Clock.ArrivalTime(Now);
@@ -81,6 +79,12 @@ public sealed class GameNet : MonoBehaviour
 
         PipeIn = new LagPipe<Packet>(LagSettings);
         PipeOut = new LagPipe<Packet>(LagSettings);
+    }
+
+    private void Start()
+    {
+        //NetworkManager makes itself survive scene loads. Every scene has its own, so let this one go with its scene
+        SceneManager.MoveGameObjectToScene(gameObject, SceneManager.GetActiveScene());
     }
 
     private void OnDestroy()
@@ -135,7 +139,9 @@ public sealed class GameNet : MonoBehaviour
 
         Transport.SetConnectionData(Address, Port, InListenAddress);
 
+        NetworkManager.OnClientConnectedCallback -= Connected;
         NetworkManager.OnClientConnectedCallback += Connected;
+        NetworkManager.OnClientDisconnectCallback -= Disconnected;
         NetworkManager.OnClientDisconnectCallback += Disconnected;
 
         bool bOk = InStartFunc();

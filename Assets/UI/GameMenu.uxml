@@ -1,0 +1,9 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="GameUI.uss" />
+    <ui:VisualElement class="menu">
+        <ui:VisualElement name="list" class="menu-list">
+            <ui:Label text="Multiplayer" class="menu-title" />
+            <ui:Label text="Choose a scene. Run two copies of the game: one as the server, one as the client." class="menu-hint" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -71,7 +71,7 @@ public sealed class Interpolator
                     Snapshots.RemoveRange(0, i);
                 }
 
-                float Alpha = Mathf.InverseLerp((float)A.Time, (float)B.Time, (float)InRenderTime);
+                float Alpha = (float)((InRenderTime - A.Time) / (B.Time - A.Time));
                 return Vector2.Lerp(A.Pos, B.Pos, Alpha);
             }
         }

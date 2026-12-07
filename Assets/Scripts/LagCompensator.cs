@@ -61,7 +61,7 @@ public sealed class HitboxHistory
 
             if(B.bIsValid && A.bIsValid && InTime >= A.Time && InTime <= B.Time)
             {
-                float Alpha = B.Time > A.Time ? Mathf.InverseLerp((float)A.Time, (float)B.Time, (float)InTime) : 0f;
+                float Alpha = B.Time > A.Time ? (float)((InTime - A.Time) / (B.Time - A.Time)) : 0f;
                 OutPos = Vector2.Lerp(A.Pos, B.Pos, Alpha);
                 return true;
             }
@@ -86,13 +86,17 @@ public static class LagCompensator
 {
     public static ShotResult Resolve(Vector2 InOrigin, Vector2 InDir, float InRange,
         IReadOnlyList<HitboxHistory> InTargets, float InRadius, int InShooterId,
-        double InServerNow, double InViewTime, double InMaxRewind )
+        double InServerNow, double InViewTime, bool bInCompensate, double InMaxRewind)
     {
         ShotResult Result = new ShotResult { TargetId = -1, RewindTo = InServerNow };
 
-        double Oldest = InServerNow - InMaxRewind;
-        Result.Clamped = InViewTime < Oldest;
-        Result.RewindTo = Math.Max(InViewTime, Oldest);
+        //Without compensation: test now. With it: the shooter's view time, never past the limit or in the future
+        if(bInCompensate)
+        {
+            double Oldest = InServerNow - InMaxRewind;
+            Result.Clamped = InViewTime < Oldest;
+            Result.RewindTo = Math.Min(InServerNow, Math.Max(InViewTime, Oldest));
+        }
         Result.RewindAmount = InServerNow - Result.RewindTo;
 
         InDir = InDir.normalized;

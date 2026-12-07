@@ -6,6 +6,30 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/00_Menu.unity
+    guid: 410c692e3e5a5ac43b1625292cacaace
+  - enabled: 1
+    path: Assets/Scenes/02_Latency.unity
+    guid: e52d1bb677b6c6240a68e833135a53b5
+  - enabled: 1
+    path: Assets/Scenes/03_ClockSync.unity
+    guid: 9789fcbf91e50a34ebff0e8147879f46
+  - enabled: 1
+    path: Assets/Scenes/04_Prediction.unity
+    guid: 534572953dae7564c8b963bc33cf7b1e
+  - enabled: 1
+    path: Assets/Scenes/05_Reconciliation.unity
+    guid: c7669d3359f695d4bba221ec88c799b6
+  - enabled: 1
+    path: Assets/Scenes/06_Interpolation.unity
+    guid: 41ac22888c3b97f4a9a089971e152314
+  - enabled: 1
+    path: Assets/Scenes/07_Extrapolation.unity
+    guid: 97621bd3666aac648a32f2637e8818b4
+  - enabled: 1
+    path: Assets/Scenes/08_LagCompensation.unity
+    guid: b90994db92200354197628a94ebfdb0b
+  - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05
   m_configObjects:

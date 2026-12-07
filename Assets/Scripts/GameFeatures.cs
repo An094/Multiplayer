@@ -26,6 +26,7 @@ public class GameFeatures
     public bool Predict = true;      
     public bool Reconcile = true;    
     public bool Smooth = true;       
+    public bool ServerOnlyBelt;      // a belt only the server knows: forces mispredictions
 
     public Vector2 Spawn = new Vector2(-8f, -4f);
 

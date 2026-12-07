@@ -1,0 +1,61 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="GameUI.uss" />
+    <ui:VisualElement name="screen" class="screen" picking-mode="Ignore">
+        <ui:VisualElement name="panel" class="panel">
+            <ui:VisualElement class="row">
+                <ui:Label name="title" class="title" />
+                <ui:Button name="previousScene" text="&lt;" tooltip="Previous scene" class="small" />
+                <ui:Button name="nextScene" text="&gt;" tooltip="Next scene" class="small" />
+            </ui:VisualElement>
+
+            <ui:ScrollView name="content" horizontal-scroller-visibility="Hidden">
+                <ui:VisualElement class="section">
+                    <ui:Label text="Mode" class="heading" />
+                    <ui:VisualElement class="row segments">
+                        <ui:Button name="host" text="Host" />
+                        <ui:Button name="server" text="Server" />
+                        <ui:Button name="client" text="Client" class="last" />
+                    </ui:VisualElement>
+                    <ui:Label name="status" class="status" />
+                    <ui:Button name="stop" text="Stop" class="stop" />
+                </ui:VisualElement>
+
+                <ui:VisualElement name="network" class="section">
+                    <ui:Label text="Simulated network" class="heading" />
+                    <ui:SliderInt name="rtt" high-value="1000" />
+                    <ui:SliderInt name="jitter" high-value="200" />
+                    <ui:SliderInt name="loss" high-value="50" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="section">
+                    <ui:Label text="Options" class="heading" />
+                    <ui:Toggle name="predict" label="Prediction" />
+                    <ui:Toggle name="reconcile" label="Reconciliation" />
+                    <ui:Toggle name="smooth" label="Smooth corrections" />
+                    <ui:Toggle name="belt" label="Server-only belt" />
+                    <ui:VisualElement name="remote" class="group">
+                        <ui:Label text="Remote entities" />
+                        <ui:VisualElement class="row segments">
+                            <ui:Button name="remoteRaw" text="Raw" />
+                            <ui:Button name="remoteInterpolate" text="Interpolate" />
+                            <ui:Button name="remoteExtrapolate" text="Extrapolate" class="last" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:SliderInt name="delay" high-value="500" />
+                    <ui:Toggle name="blend" label="Blend extrapolation" />
+                    <ui:Toggle name="lagcomp" label="Lag compensation" />
+                    <ui:SliderInt name="rewind" high-value="2000" />
+                    <ui:SliderInt name="buffer" low-value="1" high-value="8" />
+                    <ui:SliderInt name="slack" high-value="8" />
+                    <ui:SliderInt name="redundancy" low-value="1" high-value="5" />
+                    <ui:Toggle name="alt" label="Compare with other mode" />
+                    <ui:Toggle name="ghosts" label="Debug rings" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="section">
+                    <ui:Button name="menu" text="Back to menu" />
+                </ui:VisualElement>
+            </ui:ScrollView>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -8,10 +10,16 @@ public sealed class GameSession : MonoBehaviour
     public GameNet Net;
     public CharacterPalette Palette = new();
     public GameFeatures Features = new();
+    public GameObject BeltVisual; //Hidden while the belt is switched off
 
     const float Dt = GameConfig.TickDt;
 
     public const ushort PlayerIdBase = 1000;
+
+    //World
+    GameWorld ServerWorld;     //With the server-only belt, if the scene has one
+    GameWorld ServerWorldCalm; //The same without it (when the belt is switched off)
+    GameWorld ClientWorld;     //What the client knows: never the server-only belt
 
     //Server side
     sealed class PlayerState
@@ -28,6 +36,9 @@ public sealed class GameSession : MonoBehaviour
     readonly List<CharacterBody> BotBodies = new();
     readonly FixedStepper ServerStep = new();
     int ServerSeq;
+
+    public int PlayerCount => Players.Count;
+    public bool HadPlayers { get; private set; }
 
     //Client side
     sealed class RemoteEntity
@@ -47,7 +58,7 @@ public sealed class GameSession : MonoBehaviour
     }
 
     Predictor Predictor;
-    bool ClientReady;
+    public bool ClientReady { get; private set; }
     int ClientSeq;
     readonly FixedStepper ClientStep = new();
     readonly List<InputCmd> RecentInputs = new();
@@ -63,6 +74,8 @@ public sealed class GameSession : MonoBehaviour
     double TruthArriveAt;
 
     //Input
+    bool bScriptActive;
+    Vector2 ScriptDirection;
 
     //Shooting
     ShotLine ShotLine;
@@ -73,9 +86,32 @@ public sealed class GameSession : MonoBehaviour
     int Shots, Hits, LocalHits;
     string LastShot = "";
 
+    private void Awake()
+    {
+        ServerWorld = BuildWorld(Features);
+        ServerWorldCalm = ServerWorld.ClientView();
+        ClientWorld = ServerWorld.ClientView();
+    }
+
+    //The server-only belt: 4 m wide, pushes north at 4 m/s
+    public static readonly Rect BeltArea = new Rect(-2f, -9f, 4f, 12f);
+    public static readonly Vector2 BeltPush = new Vector2(0f, 4f);
+
+    //The level for a feature set. The scene builder draws the same walls and belt from this function
+    public static GameWorld BuildWorld(GameFeatures InFeatures)
+    {
+        GameWorld World = new GameWorld();
+        World.Walls.Add(new Rect(-4f, 5f, 1.5f, 1.5f));
+        World.Walls.Add(new Rect(9.5f, -6.5f, 1.5f, 1.5f));
+        if (InFeatures.ServerOnlyBelt)
+        {
+            World.Belts.Add(new Belt { Area = BeltArea, Push = BeltPush, ServerOnly = true });
+        }
+        return World;
+    }
+
     public void OnNetworkStarted()
     {
-        Net.SetLag(new LagSettings(Features.StartRttMs, Features.StartJitterMs, Features.StartLossPercent));
         Net.OnMessageReceived -= HandleMessage;
         Net.OnMessageReceived += HandleMessage;
 
@@ -113,11 +149,11 @@ public sealed class GameSession : MonoBehaviour
     {
         if (Net.IsServer && !Players.ContainsKey(InId) && !(!Net.IsHost && InId == Net.LocalId))
         {
-            MoveState Start = new MoveState(Features.Spawn + new Vector2(0f, 2.5f + Players.Count), Vector2.zero);
+            MoveState Start = new MoveState(Features.Spawn + new Vector2(0f, 2.5f * Players.Count), Vector2.zero);
             PlayerState PS = new PlayerState
             {
                 ClientId = InId,
-                ServerPlayer = new ServerPlayer(Start)
+                ServerPlayer = new ServerPlayer(ServerWorld, Start)
                 {
                     TargetBuffer = Features.JitterBufferTicks,
                     CatchUpSlack = Features.CatchUpSlack
@@ -129,6 +165,7 @@ public sealed class GameSession : MonoBehaviour
                 PS.Body = CharacterBody.Create("Server Player" + InId, PrimitiveType.Cylinder, Palette.Player, GameConfig.BodyRadius, null);
             }
             Players[InId] = PS;
+            HadPlayers = true;
         }
 
         if ((Net.IsClientOnly || Net.IsHost) && InId == Net.LocalId) StartClientSide();
@@ -149,7 +186,7 @@ public sealed class GameSession : MonoBehaviour
         if (ClientReady) return;
         ClientReady = true;
 
-        Predictor = new Predictor(new MoveState(Features.Spawn, Vector2.zero));
+        Predictor = new Predictor(ClientWorld, new MoveState(Features.Spawn, Vector2.zero));
         Me = CharacterBody.Create("Me", PrimitiveType.Cylinder, Palette.Player, GameConfig.BodyRadius, null);
         MeServer = CharacterRing.Create("Me - Last Server State", Palette.Line, CharacterPalette.GhostServer, GameConfig.BodyRadius + 0.1f, 0.07f, null);
         MeTruth = CharacterRing.Create("Me - Server Now (Debug)", Palette.Line, CharacterPalette.GhostTruth, GameConfig.BodyRadius + 0.22f, 0.04f, null);
@@ -165,6 +202,11 @@ public sealed class GameSession : MonoBehaviour
 
     private void Update()
     {
+        if (BeltVisual != null && BeltVisual.activeSelf != Features.ServerOnlyBelt)
+        {
+            BeltVisual.SetActive(Features.ServerOnlyBelt);
+        }
+
         if (Net == null || !Net.IsRunning) return;
         double Delta = Time.unscaledDeltaTime;
 
@@ -201,6 +243,7 @@ public sealed class GameSession : MonoBehaviour
 
         foreach (var Player in Players.Values)
         {
+            Player.ServerPlayer.World = Features.ServerOnlyBelt ? ServerWorld : ServerWorldCalm;
             Player.ServerPlayer.TargetBuffer = Features.JitterBufferTicks;
             Player.ServerPlayer.CatchUpSlack = Features.CatchUpSlack;
             Player.ServerPlayer.Tick(Dt);
@@ -258,7 +301,11 @@ public sealed class GameSession : MonoBehaviour
                 continue;
             }
 
-            PacketWriter writer = new PacketWriter().Double(InNow).Vec(Player.ServerPlayer.CurrentState.Pos);
+            PacketWriter writer = new PacketWriter().Double(InNow).Vec(Player.ServerPlayer.CurrentState.Pos).Int(BotStates.Count);
+            foreach (var Bot in BotStates)
+            {
+                writer.Vec(Bot.Pos);
+            }
             Net.Send(GameMsg.Truth, Player.ClientId, writer.ToArray());
         }
     }
@@ -269,6 +316,7 @@ public sealed class GameSession : MonoBehaviour
         {
             case GameMsg.Input when Net.IsServer: ServerOnInput(InSender, InData); break;
             case GameMsg.Shot when Net.IsServer: ServerOnShot(InSender, InData); break;
+            case GameMsg.Config when Net.IsServer: ServerOnConfig(InData); break;
             case GameMsg.State when ClientReady: ClientOnState(InData); break;
             case GameMsg.ShotResult when ClientReady: ClientOnShotResult(InData); break;
             case GameMsg.Truth when ClientReady: ClientOnTruth(InData); break;
@@ -324,7 +372,7 @@ public sealed class GameSession : MonoBehaviour
         }
 
         ShotResult Result = LagCompensator.Resolve(Origin, Direction, 40.0f, Targets, GameConfig.BodyRadius, PlayerIdBase + (int)InSender,
-            Now, ViewTime, Features.MaxRewindMs / 1000.0f);
+            Now, ViewTime, Features.LagCompensation, Features.MaxRewindMs / 1000.0f);
 
         Net.Send(GameMsg.ShotResult, InSender, new PacketWriter().Bool(Result.Hit).Int(Result.TargetId).Double(Result.RewindAmount)
             .Bool(Result.Clamped).Vec(Result.TargetPos).ToArray());
@@ -364,6 +412,7 @@ public sealed class GameSession : MonoBehaviour
 
     Vector2 SampleDirection()
     {
+        if (bScriptActive) return ScriptDirection;
         var Kb = Keyboard.current;
         if (Kb == null) return Vector2.zero;
         Vector2 Direction = Vector2.zero;
@@ -458,7 +507,17 @@ public sealed class GameSession : MonoBehaviour
     {
         PacketReader Reader = new PacketReader(InData);
         TruthServerTime = Reader.Double();
+        TruthArriveAt = Net.Now;
         MeTruthPos = Reader.Vec();
+        int Count = Reader.Int();
+        for (int i = 0; i < Count; i++)
+        {
+            Vector2 Pos = Reader.Vec();
+            if (RemoteEntities.TryGetValue(i, out var Remote))
+            {
+                Remote.TruthPos = Pos;
+            }
+        }
     }
 
     double InterpTime => Net.ArrivalServerTime - Features.InterpDelayMs / 1000.0f;
@@ -470,6 +529,7 @@ public sealed class GameSession : MonoBehaviour
 
     void DrawClient(float InFrameDt)
     {
+        Predictor.Fade(InFrameDt);
         Me.SetPos(Predictor.DisplayPos(ClientStep.Alpha));
 
         bool bShowGhost = Features.ShowGhosts;
@@ -507,6 +567,7 @@ public sealed class GameSession : MonoBehaviour
             bool bStale = Time.unscaledTime - remoteEntity.LastSeen > 1.0f;
             remoteEntity.Body.SetVisible(!bStale);
             remoteEntity.Alt.SetPos(Alt);
+            remoteEntity.Alt.SetVisible(bShowGhost && Features.ShowAltRemote && !bStale);
             remoteEntity.Truth.SetPos(remoteEntity.TruthPos);
             remoteEntity.Truth.SetVisible(bShowGhost && !remoteEntity.IsPlayer && !bStale && !double.IsNaN(TruthServerTime));
         }
@@ -522,7 +583,7 @@ public sealed class GameSession : MonoBehaviour
         var mouse = Mouse.current;
         var keyboard = Keyboard.current;
 
-        if(mouse != null && mouse.leftButton.wasPressedThisFrame && TryMouseOnFloor(out var aim))
+        if(mouse != null && mouse.leftButton.wasPressedThisFrame && !GameUI.IsPointerOver && TryMouseOnFloor(out var aim))
         {
             Shoot(aim);
         }
@@ -619,8 +680,92 @@ public sealed class GameSession : MonoBehaviour
         ShotRewound.SetVisible(Target >= 0);
     }
 
+    //Settings that live on the server. Changing one on a client forwards it there
+    static readonly HashSet<string> ServerCommands = new() { "buffer", "slack", "belt", "lagcomp", "rewind", "resetstats" };
+
+    //A client sends the server-side settings of its scene once it connects
     private void ForwardServerSettings()
     {
-        throw new NotImplementedException();
+        RunCommand("buffer", new[] { Features.JitterBufferTicks.ToString() }, out _);
+        RunCommand("slack", new[] { Features.CatchUpSlack.ToString() }, out _);
+        RunCommand("belt", new[] { Features.ServerOnlyBelt ? "on" : "off" }, out _);
+        RunCommand("lagcomp", new[] { Features.LagCompensation ? "on" : "off" }, out _);
+        RunCommand("rewind", new[] { Features.MaxRewindMs.ToString(CultureInfo.InvariantCulture) }, out _);
+    }
+
+    void ServerOnConfig(byte[] InData)
+    {
+        string[] Parts = Encoding.UTF8.GetString(InData).Split(' ');
+        RunCommand(Parts[0], Parts[1..], out _, false);
+    }
+
+    static string OnOff(bool bIn) => bIn ? "ON" : "off";
+
+    //No argument toggles
+    static bool ParseOn(string[] InArgs, bool bInCurrent) =>
+        InArgs.Length == 0 ? !bInCurrent : InArgs[0] == "on" || InArgs[0] == "1" || InArgs[0] == "true";
+
+    static float Arg(string[] InArgs, int InIndex, float InFallback) =>
+        InArgs.Length > InIndex && float.TryParse(InArgs[InIndex], NumberStyles.Float, CultureInfo.InvariantCulture, out float Value) ? Value : InFallback;
+
+    public bool RunCommand(string InCmd, string[] InArgs, out string OutResult, bool bInForward = true)
+    {
+        OutResult = null;
+        if (bInForward && Net.IsClientOnly && ServerCommands.Contains(InCmd))
+        {
+            string Line = InArgs.Length > 0 ? InCmd + " " + string.Join(" ", InArgs) : InCmd;
+            Net.SendToServer(GameMsg.Config, Encoding.UTF8.GetBytes(Line));
+        }
+
+        GameFeatures F = Features;
+        switch (InCmd)
+        {
+            case "predict": F.Predict = ParseOn(InArgs, F.Predict); OutResult = "prediction " + OnOff(F.Predict); break;
+            case "reconcile": F.Reconcile = ParseOn(InArgs, F.Reconcile); OutResult = "reconciliation " + OnOff(F.Reconcile); break;
+            case "smooth": F.Smooth = ParseOn(InArgs, F.Smooth); OutResult = "smoothing " + OnOff(F.Smooth); break;
+            case "belt": F.ServerOnlyBelt = ParseOn(InArgs, F.ServerOnlyBelt); OutResult = "server-only belt " + OnOff(F.ServerOnlyBelt); break;
+            case "ghosts": F.ShowGhosts = ParseOn(InArgs, F.ShowGhosts); OutResult = "rings " + OnOff(F.ShowGhosts); break;
+            case "alt": F.ShowAltRemote = ParseOn(InArgs, F.ShowAltRemote); OutResult = "orange comparison ring " + OnOff(F.ShowAltRemote); break;
+            case "dots": F.ShowSnapshotDots = ParseOn(InArgs, F.ShowSnapshotDots); OutResult = "snapshot dots " + OnOff(F.ShowSnapshotDots); break;
+            case "blend": F.ExtrapBlend = ParseOn(InArgs, F.ExtrapBlend); OutResult = "projective velocity blending " + OnOff(F.ExtrapBlend); break;
+            case "lagcomp": F.LagCompensation = ParseOn(InArgs, F.LagCompensation); OutResult = "lag compensation " + OnOff(F.LagCompensation); break;
+            case "remote":
+                if (InArgs.Length > 0)
+                {
+                    if (Enum.TryParse(InArgs[0], true, out RemoteMode Mode)) F.Remote = Mode;
+                    else if (InArgs[0].StartsWith("interp")) F.Remote = RemoteMode.Interpolate;
+                    else if (InArgs[0].StartsWith("extrap")) F.Remote = RemoteMode.Extrapolate;
+                }
+                OutResult = "remote entities: " + F.Remote;
+                break;
+            case "delay": F.InterpDelayMs = Mathf.Clamp(Arg(InArgs, 0, F.InterpDelayMs), 0f, 500f); OutResult = $"interpolation delay {F.InterpDelayMs:F0} ms"; break;
+            case "maxextrap": F.MaxExtrapolationMs = Mathf.Clamp(Arg(InArgs, 0, F.MaxExtrapolationMs), 0f, 2000f); OutResult = $"max extrapolation {F.MaxExtrapolationMs:F0} ms"; break;
+            case "buffer": F.JitterBufferTicks = Mathf.Clamp((int)Arg(InArgs, 0, F.JitterBufferTicks), 1, 8); OutResult = $"server input buffer target {F.JitterBufferTicks} input(s)"; break;
+            case "slack": F.CatchUpSlack = Mathf.Clamp((int)Arg(InArgs, 0, F.CatchUpSlack), 0, 8); OutResult = $"catch-up slack {F.CatchUpSlack}"; break;
+            case "redundancy": F.InputRedundancy = Mathf.Clamp((int)Arg(InArgs, 0, F.InputRedundancy), 1, 5); OutResult = $"each packet carries the last {F.InputRedundancy} inputs"; break;
+            case "rewind": F.MaxRewindMs = Mathf.Clamp(Arg(InArgs, 0, F.MaxRewindMs), 0f, 2000f); OutResult = $"max rewind {F.MaxRewindMs:F0} ms"; break;
+            case "move":
+                bScriptActive = true;
+                ScriptDirection = new Vector2(Arg(InArgs, 0, 0f), Arg(InArgs, 1, 0f));
+                OutResult = $"walking ({ScriptDirection.x:F1}, {ScriptDirection.y:F1})";
+                break;
+            case "stop": bScriptActive = true; ScriptDirection = Vector2.zero; OutResult = "standing still"; break;
+            case "keys": bScriptActive = false; OutResult = "keyboard control"; break;
+            case "shoot":
+                if (InArgs.Length >= 2) Shoot(new Vector2(Arg(InArgs, 0, 0f), Arg(InArgs, 1, 0f)));
+                else if (ClientReady && TryNearestRemote(out var Aim)) Shoot(Aim);
+                OutResult = "shot fired";
+                break;
+            case "resetstats":
+                Shots = Hits = LocalHits = 0;
+                foreach (var Player in Players.Values)
+                {
+                    Player.ServerPlayer.ResetStats();
+                }
+                OutResult = "stats reset";
+                break;
+            default: return false;
+        }
+        return true;
     }
 }

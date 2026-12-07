@@ -13,15 +13,18 @@ public sealed class Predictor
     public float Epsilon = 0.001f;//A correction smaller than this is rounding
 
     readonly List<InputCmd> Pending = new();
+    readonly GameWorld World;
 
     public MoveState CurrentState;
     public MoveState PrevState;
     public MoveState LastServerState;
     public int LastAckSeq = -1;
+    public Vector2 VisualOffset;//Correction still being faded out
     public int PendingCount => Pending.Count;
 
-    public Predictor(MoveState InStart)
+    public Predictor(GameWorld InClientWorld, MoveState InStart)
     {
+        World = InClientWorld;
         CurrentState = PrevState = LastServerState = InStart;
     }
 
@@ -32,7 +35,7 @@ public sealed class Predictor
 
         if(Predict)
         {
-            CurrentState = Mover.Step(CurrentState, InInput, GameConfig.TickDt);
+            CurrentState = Mover.Step(CurrentState, InInput, GameConfig.TickDt, World);
         }
     }
 
@@ -64,7 +67,7 @@ public sealed class Predictor
         {
             foreach(InputCmd Input in Pending)
             {
-                CurrentState = Mover.Step(CurrentState, Input, GameConfig.TickDt);
+                CurrentState = Mover.Step(CurrentState, Input, GameConfig.TickDt, World);
             }
         }
 
@@ -75,11 +78,34 @@ public sealed class Predictor
             return;
         }
 
-        if(Size >= SnapDistance)
+        //The simulation is already correct; only the drawing lags behind by an offset that Fade() removes
+        if(Smooth && Reconcile && Size < SnapDistance)
         {
+            VisualOffset += Jump;
+            PrevState.Pos -= Jump;//Keep the between-ticks blend continuous
+        }
+        else
+        {
+            VisualOffset = Vector2.zero;
             PrevState = CurrentState;
         }
     }
 
-    public Vector2 DisplayPos(float InAlpha) => Vector2.Lerp(PrevState.Pos, CurrentState.Pos, InAlpha);
+    //Fade the visual offset. Call every rendered frame
+    public void Fade(float InFrameDelta)
+    {
+        if(!Smooth)
+        {
+            VisualOffset = Vector2.zero;
+            return;
+        }
+
+        VisualOffset *= Mathf.Exp(-InFrameDelta / SmoothTime);
+        if(VisualOffset.sqrMagnitude < 1e-8f)
+        {
+            VisualOffset = Vector2.zero;
+        }
+    }
+
+    public Vector2 DisplayPos(float InAlpha) => Vector2.Lerp(PrevState.Pos, CurrentState.Pos, InAlpha) + VisualOffset;
 }

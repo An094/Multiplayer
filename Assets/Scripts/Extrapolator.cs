@@ -63,7 +63,7 @@ public sealed class Extrapolator
         Vector2 Target = Project(LastSnapshot, InNow);
         Vector2 Result = Target;
 
-        if (InNow - BlendStart < BlendTime)
+        if (Blend && InNow - BlendStart < BlendTime)
         {
             float Alpha = Mathf.Clamp01((float)(InNow - BlendStart) / BlendTime);
             Vector2 Vel = Vector2.Lerp(BlendFromVel, LastSnapshot.Vel, Alpha);
