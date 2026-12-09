@@ -9,8 +9,8 @@ public sealed class Predictor
 
     public float SmoothTime = 0.1f;//Time constant of the correction fade
 
-    public float SnapDistance = 3f;//Correction larger than this snap
-    public float Epsilon = 0.001f;//A correction smaller than this is rounding
+    public float SnapDistance = 3f;//Corrections larger than this are not smoothed
+    public float CorrectionEpsilon = 0.001f;
 
     readonly List<InputCmd> Pending = new();
     readonly GameWorld World;
@@ -18,8 +18,10 @@ public sealed class Predictor
     public MoveState CurrentState;
     public MoveState PrevState;
     public MoveState LastServerState;
+
     public int LastAckSeq = -1;
-    public Vector2 VisualOffset;//Correction still being faded out
+
+    public Vector2 VisualOffset;//Visual-only offset added on top of CurrentState while a correction fades out
     public int PendingCount => Pending.Count;
 
     public Predictor(GameWorld InClientWorld, MoveState InStart)
@@ -73,7 +75,7 @@ public sealed class Predictor
 
         Vector2 Jump = Before - CurrentState.Pos;
         float Size = Jump.magnitude;
-        if(Size <= Epsilon)
+        if(Size <= CorrectionEpsilon)
         {
             return;
         }

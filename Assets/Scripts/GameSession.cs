@@ -129,15 +129,15 @@ public sealed class GameSession : MonoBehaviour
                 BotStates.Add(Features.Bots[i].At(0));
                 if (!Net.IsHost)
                 {
-                    BotBodies.Add(CharacterBody.Create("Server Bot " + i, PrimitiveType.Sphere, Palette.Bot, GameConfig.BodyRadius, null));
+                    BotBodies.Add(CharacterBody.Create("Server Bot " + i, PrimitiveType.Sphere, Palette.Bot, GameConfig.BodyRadius));
                 }
             }
         }
 
         if (Net.IsServer && !Net.IsHost)
         {
-            ShotLine = ShotLine.Create("Shot", Palette.Line, CharacterPalette.Miss, 0.06f, null);
-            ShotRewound = CharacterRing.Create("Rewound Hitbox", Palette.Line, CharacterPalette.Rewound, GameConfig.BodyRadius, 0.08f, null);
+            ShotLine = ShotLine.Create("Shot", Palette.Line, CharacterPalette.Miss, 0.06f);
+            ShotRewound = CharacterRing.Create("Rewound Hitbox", Palette.Line, CharacterPalette.Rewound, GameConfig.BodyRadius, 0.08f);
             ShotRewound.SetVisible(false);
         }
 
@@ -162,7 +162,7 @@ public sealed class GameSession : MonoBehaviour
             };
             if (!Net.IsHost)
             {
-                PS.Body = CharacterBody.Create("Server Player" + InId, PrimitiveType.Cylinder, Palette.Player, GameConfig.BodyRadius, null);
+                PS.Body = CharacterBody.Create("Server Player" + InId, PrimitiveType.Cylinder, Palette.Player, GameConfig.BodyRadius);
             }
             Players[InId] = PS;
             HadPlayers = true;
@@ -187,13 +187,13 @@ public sealed class GameSession : MonoBehaviour
         ClientReady = true;
 
         Predictor = new Predictor(ClientWorld, new MoveState(Features.Spawn, Vector2.zero));
-        Me = CharacterBody.Create("Me", PrimitiveType.Cylinder, Palette.Player, GameConfig.BodyRadius, null);
-        MeServer = CharacterRing.Create("Me - Last Server State", Palette.Line, CharacterPalette.GhostServer, GameConfig.BodyRadius + 0.1f, 0.07f, null);
-        MeTruth = CharacterRing.Create("Me - Server Now (Debug)", Palette.Line, CharacterPalette.GhostTruth, GameConfig.BodyRadius + 0.22f, 0.04f, null);
-        Dots = new DotTrail(8, Palette.Line, null);
-        ShotLine = ShotLine.Create("Shot", Palette.Line, CharacterPalette.Hit, 0.05f, null);
-        ShotSeen = CharacterRing.Create("Shot Seen", Palette.Line, CharacterPalette.Hit, GameConfig.BodyRadius + 0.05f, 0.05f, null);
-        ShotRewound = CharacterRing.Create("Shot Rewound", Palette.Line, CharacterPalette.Rewound, GameConfig.BodyRadius, 0.08f, null);
+        Me = CharacterBody.Create("Me", PrimitiveType.Cylinder, Palette.Player, GameConfig.BodyRadius);
+        MeServer = CharacterRing.Create("Me - Last Server State", Palette.Line, CharacterPalette.GhostServer, GameConfig.BodyRadius + 0.1f, 0.07f);
+        MeTruth = CharacterRing.Create("Me - Server Now (Debug)", Palette.Line, CharacterPalette.GhostTruth, GameConfig.BodyRadius + 0.22f, 0.04f);
+        Dots = new DotTrail(8, Palette.Line);
+        ShotLine = ShotLine.Create("Shot", Palette.Line, CharacterPalette.Hit, 0.05f);
+        ShotSeen = CharacterRing.Create("Shot Seen", Palette.Line, CharacterPalette.Hit, GameConfig.BodyRadius + 0.05f, 0.05f);
+        ShotRewound = CharacterRing.Create("Shot Rewound", Palette.Line, CharacterPalette.Rewound, GameConfig.BodyRadius, 0.08f);
         ShotSeen.SetVisible(false);
         ShotRewound.SetVisible(false);
 
@@ -495,9 +495,9 @@ public sealed class GameSession : MonoBehaviour
         RemoteEntity NewRE = new RemoteEntity
         {
             Id = InId,
-            Body = CharacterBody.Create(Name(InId), bIsPlayer ? PrimitiveType.Cylinder : PrimitiveType.Sphere, bIsPlayer ? Palette.OtherPlayer : Palette.Bot, GameConfig.BodyRadius, null),
-            Alt = CharacterRing.Create("Alt " + InId, Palette.Line, CharacterPalette.GhostAlt, GameConfig.BodyRadius + 0.08f, 0.07f, null),
-            Truth = CharacterRing.Create("Truth " + InId, Palette.Line, CharacterPalette.GhostTruth, GameConfig.BodyRadius + 0.2f, 0.04f, null),
+            Body = CharacterBody.Create(Name(InId), bIsPlayer ? PrimitiveType.Cylinder : PrimitiveType.Sphere, bIsPlayer ? Palette.OtherPlayer : Palette.Bot, GameConfig.BodyRadius),
+            Alt = CharacterRing.Create("Alt " + InId, Palette.Line, CharacterPalette.GhostAlt, GameConfig.BodyRadius + 0.08f, 0.07f),
+            Truth = CharacterRing.Create("Truth " + InId, Palette.Line, CharacterPalette.GhostTruth, GameConfig.BodyRadius + 0.2f, 0.04f),
         };
         RemoteEntities[InId] = NewRE;
         return NewRE;

@@ -14,21 +14,22 @@ public sealed class BotPath
     public BotKind Kind;
 
     public Vector2 Center;
-    /// <summary>Radius (circle), half side (square) or half length (line), metres.</summary>
     public float Size = 3f;
     public float Speed = 5f;
 
     public BotPath() { }
 
-    public BotPath(BotKind kind, Vector2 center, float size, float speed)
+    public BotPath(BotKind InKind, Vector2 InCenter, float InSize, float InSpeed)
     {
-        Kind = kind; Center = center; Size = size; Speed = speed;
+        Kind = InKind;
+        Center = InCenter;
+        Size = InSize; 
+        Speed = InSpeed;
     }
 
-    /// <summary>Where the bot is, and its velocity, at server time <paramref name="time"/>.</summary>
-    public MoveState At(double time)
+    public MoveState At(double InTime)
     {
-        float t = (float)time;
+        float t = (float)InTime;
         switch (Kind)
         {
             case BotKind.Circle:

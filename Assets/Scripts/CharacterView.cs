@@ -22,18 +22,17 @@ public sealed class CharacterPalette
 
 public static class VectorFloor
 {
-    public static Vector3 To3(Vector2 In, float height = 0f) => new Vector3(In.x, height, In.y);
+    public static Vector3 To3(Vector2 In, float InHeight = 0f) => new Vector3(In.x, InHeight, In.y);
     public static Vector2 To2(Vector3 In) => new Vector2(In.x, In.z);
 }
 
 public sealed class CharacterBody : MonoBehaviour
 {
-    public static CharacterBody Create(string InName, PrimitiveType InShape, Material InMat, float InRadius, Transform InParent)
+    public static CharacterBody Create(string InName, PrimitiveType InShape, Material InMat, float InRadius)
     {
         GameObject GO = GameObject.CreatePrimitive(InShape);
         GO.name = InName;
         Destroy(GO.GetComponent<Collider>());
-        GO.transform.SetParent(InParent, false);
         GO.transform.localScale = InShape == PrimitiveType.Cylinder ? new Vector3(InRadius * 2f, 0.5f, InRadius * 2f) : Vector3.one * InRadius * 2f;
         GO.GetComponent<MeshRenderer>().sharedMaterial = InMat;
         return GO.AddComponent<CharacterBody>();
@@ -54,10 +53,9 @@ public sealed class CharacterRing : MonoBehaviour
 {
     LineRenderer Line;
 
-    public static CharacterRing Create(string InName, Material InMat, Color InColor, float InRadius, float InWidth, Transform InParent)
+    public static CharacterRing Create(string InName, Material InMat, Color InColor, float InRadius, float InWidth)
     {
         var GO = new GameObject(InName);
-        GO.transform.SetParent(InParent, false);
         var CharacterRing = GO.AddComponent<CharacterRing>();
         CharacterRing.Line = GO.AddComponent<LineRenderer>();
         CharacterRing.Line.sharedMaterial = InMat;
@@ -85,16 +83,15 @@ public sealed class ShotLine : MonoBehaviour
 {
     LineRenderer Line;
 
-    public static ShotLine Create(string name, Material mat, Color color, float width, Transform parent)
+    public static ShotLine Create(string InName, Material InMat, Color InColor, float InWidth)
     {
-        var GO = new GameObject(name);
-        GO.transform.SetParent(parent, false);
+        var GO = new GameObject(InName);
         var s = GO.AddComponent<ShotLine>();
         var lr = s.Line = GO.AddComponent<LineRenderer>();
-        lr.sharedMaterial = mat;
+        lr.sharedMaterial = InMat;
         lr.positionCount = 2;
-        lr.widthMultiplier = width;
-        lr.startColor = lr.endColor = color;
+        lr.widthMultiplier = InWidth;
+        lr.startColor = lr.endColor = InColor;
         lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         lr.enabled = false;
         return s;
@@ -115,11 +112,11 @@ public sealed class DotTrail
     readonly List<CharacterRing> Dots = new List<CharacterRing>();
     int Next;
 
-    public DotTrail(int count, Material mat, Transform parent)
+    public DotTrail(int count, Material mat)
     {
         for (int i = 0; i < count; i++)
         {
-            var r = CharacterRing.Create("Snapshot dot", mat, CharacterPalette.Snapshot, 0.1f, 0.05f, parent);
+            var r = CharacterRing.Create("Snapshot dot", mat, CharacterPalette.Snapshot, 0.1f, 0.05f);
             r.SetVisible(false);
             Dots.Add(r);
         }
